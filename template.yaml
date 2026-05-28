@@ -1,0 +1,55 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: my-coding-agent — AI-powered GitHub PR generator using GitHub Copilot Enterprise
+
+Parameters:
+  GitHubSecretName:
+    Type: String
+    Default: my-coding-agent/github-pat
+    Description: >
+      AWS Secrets Manager secret name containing the GitHub PAT.
+      The secret must be a JSON object with a "token" key:
+      {"token": "ghp_xxxxxxxxxxxxxxxxxxxx"}
+
+  DefaultModel:
+    Type: String
+    Default: gpt-4o
+    Description: GitHub Copilot Enterprise model to use for code generation
+
+  LogLevel:
+    Type: String
+    Default: INFO
+    AllowedValues: [DEBUG, INFO, WARNING, ERROR]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    MemorySize: 1024
+    Timeout: 300
+    Environment:
+      Variables:
+        GITHUB_SECRET_NAME: !Ref GitHubSecretName
+        DEFAULT_MODEL: !Ref DefaultModel
+        LOG_LEVEL: !Ref LogLevel
+
+Resources:
+  CodingAgentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: my-coding-agent
+      Handler: lambda_handler.handler
+      Description: Generates a GitHub PR from a natural-language change description
+      Policies:
+        - Statement:
+            Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Sub
+              - "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${SecretName}*"
+              - SecretName: !Ref GitHubSecretName
+
+Outputs:
+  FunctionArn:
+    Description: Lambda function ARN — use this to invoke via AWS SDK
+    Value: !GetAtt CodingAgentFunction.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-FunctionArn"
